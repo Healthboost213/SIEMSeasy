@@ -5,6 +5,7 @@ import (
 	"SIEMSEasy/internal/network/serializer"
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"log"
 	"net"
 	"time"
@@ -109,7 +110,7 @@ func parseTCPStream(streamBuffer []byte, partial []byte) ([][]byte, []byte) {
 
 }
 
-func ConvertFromProtobuf(protoValue []byte) database.LogSchema {
+func ConvertFromProtobuf(protoValue []byte) *database.LogSchema {
 
 	var decodedLog serializer.LogSchema // protobuf struct
 
@@ -129,6 +130,19 @@ func ConvertFromProtobuf(protoValue []byte) database.LogSchema {
 	convertedLog.ScrapeTimestamp = time.Unix(0, decodedLog.ScrapeTimestamp)
 	convertedLog.RecvTimestamp = time.Unix(0, decodedLog.RecvTimestamp)
 
-	return convertedLog
+	return &convertedLog
+
+}
+
+func DecodeLogSLTP(message []byte) (*database.LogSchema, error) {
+
+	flags := message[4:6]
+
+	if binary.BigEndian.Uint16(flags) == transferringLog {
+		length := binary.BigEndian.Uint32(message[6:10])
+		return ConvertFromProtobuf(message[10 : 10+length]), nil
+	}
+
+	return nil, errors.New("error occurred while decoding SLTP Log message")
 
 }

@@ -4,6 +4,7 @@ import (
 	"SIEMSEasy/internal/database"
 	"SIEMSEasy/internal/network/tcpserver"
 	"crypto/sha256"
+	"fmt"
 	"net"
 	"time"
 
@@ -17,6 +18,7 @@ func main() {
 
 	for {
 
+		time.Sleep(time.Duration(2) * time.Second)
 		testUUID, _ := uuid.NewRandom()
 		testHash := sha256.Sum256([]byte("Hello world"))
 		testIP := net.IP([]byte{0xff, 0xff, 0xff, 0xff})
@@ -33,7 +35,7 @@ func main() {
 		}
 
 		returnBytes, _ := tcpserver.EncodeLogSLTP(testLog)
-
+		fmt.Println(len(returnBytes))
 		tcpserver.TransmitMessage(conn, &returnBytes)
 
 	}

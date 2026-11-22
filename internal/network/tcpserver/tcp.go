@@ -1,7 +1,6 @@
 package tcpserver
 
 import (
-	"fmt"
 	"io"
 	"log"
 	"net"
@@ -38,9 +37,9 @@ func requestHandler(conn net.Conn) {
 
 	readBuffer := make([]byte, 4096)
 	var partial []byte
+	var message [][]byte
 
 	for {
-
 		bytesRead, err := conn.Read(readBuffer)
 
 		// Error Conditions
@@ -56,9 +55,10 @@ func requestHandler(conn net.Conn) {
 		}
 
 		// Message Parsing
-		message, partial := parseTCPStream(readBuffer[:bytesRead], partial)
-		fmt.Printf("Message: %s\n", message)
-		fmt.Printf("Partial: %s\n", partial)
+		message, partial = parseTCPStream(readBuffer[:bytesRead], partial)
+		for _, m := range message {
+			DecodeLogSLTP(m)
+		}
 
 	}
 
