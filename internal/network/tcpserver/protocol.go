@@ -3,7 +3,6 @@ package tcpserver
 import (
 	"SIEMSEasy/internal/database"
 	"SIEMSEasy/internal/network/serializer"
-	"bytes"
 	"encoding/binary"
 	"errors"
 	"log"
@@ -16,40 +15,29 @@ import (
 
 // SIEMSeasy Log Transport Protocol (SLTP)
 // SLTP Wire Format:
-// [ 4 Byte : Magic Bytes ] [ 2 Bytes : Flags ] [ 4 Bytes : Content Length ] [ Remainder : Payload ]
+// [ 4 Bytes : Content Length ] [ 1 Byte : Flags ] [ Variable : Payload ]
 
 // Flags & Signals
-// Bit 0 : Message from Server when SET. Else from Worker.
+// Bit 0 : Message from Server if SET. Else from Worker.
 // Bit 1 : Content Toggle - Logs if SET / Rules if UNSET
-// Bits 2 - 9 : Reserved for future use
-// Bits 10 : Heartbeat
-// Bits 11 : Backpressure Signal
-// Bits 12 : Resume Signal
-// Bits 13 - 15 : Reserved for future use
-
-var magicBytes = []byte{0x53, 0x4c, 0x54, 0x50}
+// Bit 2-4 : Reserved for future needs
+// Bits 5 : Heartbeat
+// Bits 6 : Backpressure Signal
+// Bits 7 : Resume Signal
 
 // Writing Wire Data
 
-const headerSize = 10
+const headerSize = 5
 
 const (
-	FromServer uint16 = 1 << iota
+	fromServer uint8 = 1 << iota
 	transferringLog
-	_
-	_
-	_
-	_
-	_
 	_
 	_
 	_
 	HeartbeatSignal
 	BackpressureSignal
 	ResumeSignal
-	_
-	_
-	_
 )
 
 func EncodeLogSLTP(logStruct database.LogSchema) ([]byte, error) {
@@ -68,11 +56,9 @@ func EncodeLogSLTP(logStruct database.LogSchema) ([]byte, error) {
 
 	wireLength := proto.Size(&protoData)
 	messageFrame := make([]byte, headerSize, headerSize+wireLength)
-	copy(messageFrame, magicBytes)
 
-	flags := transferringLog
-	binary.BigEndian.PutUint16(messageFrame[4:6], flags)
-	binary.BigEndian.PutUint32(messageFrame[6:10], uint32(wireLength))
+	messageFrame[4] = transferringLog
+	binary.BigEndian.PutUint32(messageFrame[0:4], uint32(wireLength))
 
 	marshalledData, err := proto.MarshalOptions{}.MarshalAppend(messageFrame, &protoData)
 	if err != nil {
@@ -87,26 +73,7 @@ func EncodeLogSLTP(logStruct database.LogSchema) ([]byte, error) {
 
 func parseTCPStream(streamBuffer []byte, partial []byte) ([][]byte, []byte) {
 
-	var indexes [][]int
-	var messages [][]byte
-	var startDelimiter int
-
-	streamBuffer = append(partial, streamBuffer...)
-
-	for i := 0; i < len(streamBuffer)-3; i++ {
-		if bytes.Equal(streamBuffer[i:i+4], magicBytes) {
-			startDelimiter = i
-			indexes = append(indexes, []int{startDelimiter, i + 4})
-		}
-	}
-
-	for i := 0; i < len(indexes)-1; i++ {
-		messages = append(messages, streamBuffer[indexes[i][0]:indexes[i+1][0]])
-	}
-
-	remaining := append([]byte(nil), streamBuffer[indexes[len(indexes)-1][0]:]...)
-
-	return messages, remaining
+	// Needs to be rewritten :(
 
 }
 
@@ -136,10 +103,10 @@ func ConvertFromProtobuf(protoValue []byte) *database.LogSchema {
 
 func DecodeLogSLTP(message []byte) (*database.LogSchema, error) {
 
-	flags := message[4:6]
+	flags := message[4]
 
-	if binary.BigEndian.Uint16(flags) == transferringLog {
-		length := binary.BigEndian.Uint32(message[6:10])
+	if flags == transferringLog {
+		length := binary.BigEndian.Uint32(message[0:3])
 		return ConvertFromProtobuf(message[10 : 10+length]), nil
 	}
 

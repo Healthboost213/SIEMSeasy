@@ -6,7 +6,7 @@ import (
 	"net"
 )
 
-// Server Listener
+// Server Listener (Default Port 6205)
 
 func ListenIncoming() {
 
