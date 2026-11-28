@@ -73,7 +73,29 @@ func EncodeLogSLTP(logStruct database.LogSchema) ([]byte, error) {
 
 func parseTCPStream(streamBuffer []byte, partial []byte) ([][]byte, []byte) {
 
-	// Needs to be rewritten :(
+	if len(streamBuffer) < 4 {
+		return nil, streamBuffer
+	}
+
+	var extractedMessages [][]byte
+	streamBuffer = append(partial, streamBuffer...)
+	currentPosition := 0
+	messageLength := binary.BigEndian.Uint32(streamBuffer[currentPosition : currentPosition+4])
+
+	bytesLeft := len(streamBuffer) - currentPosition - int(messageLength)
+	for bytesLeft >= 4 {
+		extractedMessages = append(extractedMessages, streamBuffer[currentPosition:currentPosition+int(messageLength)+4])
+		currentPosition = currentPosition + int(messageLength) + 4
+		if currentPosition+4 > len(streamBuffer) {
+			break
+		}
+		messageLength = binary.BigEndian.Uint32(streamBuffer[currentPosition : currentPosition+4])
+		bytesLeft = len(streamBuffer) - currentPosition - int(messageLength)
+	}
+
+	remaining := append([]byte(nil), streamBuffer[currentPosition:]...)
+
+	return extractedMessages, remaining
 
 }
 
