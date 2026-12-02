@@ -15,7 +15,7 @@ import (
 
 // SIEMSeasy Log Transport Protocol (SLTP)
 // SLTP Wire Format:
-// [ 4 Bytes : Content Length ] [ 1 Byte : Flags ] [ Variable : Payload ]
+// [ 4 Bytes : Full Frame Size ] [ 1 Byte : Flags ] [ Variable : Payload ]
 
 // Flags & Signals
 // Bit 0 : Message from Server if SET. Else from Worker.
@@ -58,7 +58,7 @@ func EncodeLogSLTP(logStruct database.LogSchema) ([]byte, error) {
 	messageFrame := make([]byte, headerSize, headerSize+wireLength)
 
 	messageFrame[4] = transferringLog
-	binary.BigEndian.PutUint32(messageFrame[0:4], uint32(wireLength))
+	binary.BigEndian.PutUint32(messageFrame[0:4], uint32(wireLength+headerSize))
 
 	marshalledData, err := proto.MarshalOptions{}.MarshalAppend(messageFrame, &protoData)
 	if err != nil {
@@ -71,32 +71,21 @@ func EncodeLogSLTP(logStruct database.LogSchema) ([]byte, error) {
 
 // Reading Wire Data
 
-func parseTCPStream(streamBuffer []byte, partial []byte) ([][]byte, []byte) {
-
-	if len(streamBuffer) < 4 {
-		return nil, streamBuffer
-	}
-
+func parseTCPStream(streamBuffer []byte, partialBuffer []byte) ([][]byte, []byte) {
 	var extractedMessages [][]byte
-	streamBuffer = append(partial, streamBuffer...)
-	currentPosition := 0
-	messageLength := binary.BigEndian.Uint32(streamBuffer[currentPosition : currentPosition+4])
-
-	bytesLeft := len(streamBuffer) - currentPosition - int(messageLength)
-	for bytesLeft >= 4 {
-		extractedMessages = append(extractedMessages, streamBuffer[currentPosition:currentPosition+int(messageLength)+4])
-		currentPosition = currentPosition + int(messageLength) + 4
-		if currentPosition+4 > len(streamBuffer) {
+	var currentPosition uint32
+	streamBuffer = append(partialBuffer, streamBuffer...)
+	currentPosition = 0
+	for uint32(len(streamBuffer))-currentPosition >= 4 {
+		messageLength := binary.BigEndian.Uint32(streamBuffer[currentPosition : currentPosition+4])
+		if messageLength > uint32(len(streamBuffer))-currentPosition {
 			break
 		}
-		messageLength = binary.BigEndian.Uint32(streamBuffer[currentPosition : currentPosition+4])
-		bytesLeft = len(streamBuffer) - currentPosition - int(messageLength)
+		extractedMessages = append(extractedMessages, streamBuffer[currentPosition:currentPosition+messageLength])
+		currentPosition += messageLength
 	}
-
-	remaining := append([]byte(nil), streamBuffer[currentPosition:]...)
-
-	return extractedMessages, remaining
-
+	remainingFrame := append([]byte(nil), streamBuffer[currentPosition:]...)
+	return extractedMessages, remainingFrame
 }
 
 func ConvertFromProtobuf(protoValue []byte) *database.LogSchema {
@@ -128,8 +117,8 @@ func DecodeLogSLTP(message []byte) (*database.LogSchema, error) {
 	flags := message[4]
 
 	if flags == transferringLog {
-		length := binary.BigEndian.Uint32(message[0:3])
-		return ConvertFromProtobuf(message[10 : 10+length]), nil
+		length := binary.BigEndian.Uint32(message[0:4]) - 5
+		return ConvertFromProtobuf(message[5 : 5+length]), nil
 	}
 
 	return nil, errors.New("error occurred while decoding SLTP Log message")

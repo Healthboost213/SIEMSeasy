@@ -1,6 +1,7 @@
 package tcpserver
 
 import (
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -57,7 +58,7 @@ func requestHandler(conn net.Conn) {
 		// Message Parsing
 		message, partial = parseTCPStream(readBuffer[:bytesRead], partial)
 		for _, m := range message {
-			DecodeLogSLTP(m)
+			fmt.Println(DecodeLogSLTP(m))
 		}
 
 	}
