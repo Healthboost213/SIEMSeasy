@@ -7,13 +7,14 @@ A simple and high performance SIEM Utility for SysAdmins. Written in Go.
 - Nice TUI interface and easy to use API
 - Data retention during failure
 - Leader elections and node managements
+- Automatic Certificate Generation
 
 ### Short-Term Project Goals:
-- Work on authentication and authorization
-- Configure mTLS
 - Custom Aho-Corasick Search Implementation
 - Configure UDP Discovery
-- Automatic Certificate Generation
+- Parse configuration files properly
+- Start TUI work
+
 
 ### License
 
