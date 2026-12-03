@@ -33,7 +33,7 @@ func main() {
 	rand.Read(testLog.Message)
 	bytesData, _ := tcpserver.EncodeLogSLTP(testLog)
 	fmt.Println(testLog)
-	conn := tcpserver.InitiateConnection()
+	conn := tcpserver.InitiateConnectionTLS()
 	defer conn.Close()
 
 	start := time.Now()
