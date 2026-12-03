@@ -1,7 +1,7 @@
 package tcpserver
 
 import (
-	"fmt"
+	"SIEMSEasy/internal/realtime"
 	"io"
 	"log"
 	"net"
@@ -9,7 +9,7 @@ import (
 
 // Server Listener (Default Port 6205)
 
-func ListenIncoming() {
+func ListenIncoming(rb *realtime.RingBuffer) {
 
 	tcpAddress, err := net.ResolveTCPAddr("tcp4", ":6205")
 	if err != nil {
@@ -28,13 +28,13 @@ func ListenIncoming() {
 		if err != nil {
 			log.Println("Network Error:", err)
 		}
-		go requestHandler(currentConnection)
+		go requestHandler(currentConnection, rb)
 
 	}
 
 }
 
-func requestHandler(conn net.Conn) {
+func requestHandler(conn net.Conn, rb *realtime.RingBuffer) {
 
 	readBuffer := make([]byte, 4096)
 	var partial []byte
@@ -58,7 +58,8 @@ func requestHandler(conn net.Conn) {
 		// Message Parsing
 		message, partial = parseTCPStream(readBuffer[:bytesRead], partial)
 		for _, m := range message {
-			fmt.Println(DecodeLogSLTP(m))
+			entry, _ := DecodeLogSLTP(m)
+			rb.Enqueue(*entry)
 		}
 
 	}
