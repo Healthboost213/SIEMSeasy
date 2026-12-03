@@ -48,6 +48,6 @@ func main() {
 
 	database.DbInit(ctx, conn)
 
-	tcpserver.ListenIncoming()
+	tcpserver.ListenIncomingTLS(mainBuffer)
 
 }

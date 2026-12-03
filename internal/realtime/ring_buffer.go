@@ -4,20 +4,25 @@ import (
 	"SIEMSEasy/internal/database"
 	"runtime"
 	"sync/atomic"
+
+	"golang.org/x/sys/cpu"
 )
 
 const bufferSize = 65536
 const mask = bufferSize - 1
 
 type logItem struct {
-	EventData      database.LogSchema
 	SequenceNumber atomic.Uint64
+	EventData      database.LogSchema
 }
 
 type RingBuffer struct {
-	buffer [bufferSize]logItem
+	_      cpu.CacheLinePad
 	front  uint64
+	_      cpu.CacheLinePad
 	rear   atomic.Uint64
+	_      cpu.CacheLinePad
+	buffer [bufferSize]logItem
 }
 
 func (b *RingBuffer) Enqueue(insertionValue database.LogSchema) bool {

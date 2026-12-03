@@ -1,4 +1,4 @@
-# SIEMSEasy
+# SIEMSeasy
 A simple and high performance SIEM Utility for SysAdmins. Written in Go.
 
 ### Long-Term Project Goals:
@@ -7,12 +7,14 @@ A simple and high performance SIEM Utility for SysAdmins. Written in Go.
 - Nice TUI interface and easy to use API
 - Data retention during failure
 - Leader elections and node managements
+- Automatic Certificate Generation
 
 ### Short-Term Project Goals:
-- Work on authentication and authorization
-- Configure proper HTTP setup
-- Configure mTLS
-- ClickHouse DB functions
+- Custom Aho-Corasick Search Implementation
+- Configure UDP Discovery
+- Parse configuration files properly
+- Start TUI work
+
 
 ### License
 
