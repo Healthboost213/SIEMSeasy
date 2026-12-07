@@ -3,9 +3,11 @@ package main
 import (
 	"SIEMSEasy/internal/database"
 	"SIEMSEasy/internal/network/tcpserver"
+	"bufio"
 	"crypto/rand"
 	"crypto/sha256"
 	"fmt"
+	"log"
 	"net"
 	"time"
 
@@ -37,8 +39,13 @@ func main() {
 	defer conn.Close()
 
 	start := time.Now()
-	for i := 0; i < 65535; i++ {
-		tcpserver.TransmitMessage(conn, &bytesData)
+	buf := bufio.NewWriterSize(conn, 65536)
+	for i := 0; i < 65536; i++ {
+		tcpserver.TransmitMessage(buf, &bytesData)
+	}
+	err := buf.Flush()
+	if err != nil {
+		log.Println(err)
 	}
 	fmt.Println("Time Elapsed", time.Since(start))
 }

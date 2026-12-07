@@ -2,6 +2,7 @@ package tcpserver
 
 import (
 	"SIEMSEasy/internal/realtime"
+	"bufio"
 	"crypto/tls"
 	"crypto/x509"
 	"io"
@@ -164,7 +165,7 @@ func InitiateConnectionTLS() *tls.Conn {
 
 }
 
-func TransmitMessage(conn net.Conn, sendData *[]byte) {
+func TransmitMessage(conn *bufio.Writer, sendData *[]byte) {
 
 	_, err := conn.Write(*sendData)
 	if err != nil {
