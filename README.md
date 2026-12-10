@@ -4,17 +4,21 @@ A simple and high performance SIEM Utility for SysAdmins. Written in Go.
 ### Long-Term Project Goals:
 - Working real-time analytics and rule parsing
 - Robust rules and query configurations for wide-range of applications
-- Nice TUI interface and easy to use API
+- Nice TUI interface
+- Web UI and HTTP API
 - Data retention during failure
 - Leader elections and node managements
-- Automatic Certificate Generation
 
 ### Short-Term Project Goals:
 - Custom Aho-Corasick Search Implementation
 - Configure UDP Discovery
 - Parse configuration files properly
+- Configure Reading Files
 - Start TUI work
 
+### Quality Of Life:
+- Automatic Certificate Generation
+- Automatic Certificate Generation
 
 ### License
 

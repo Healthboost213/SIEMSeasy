@@ -3,6 +3,7 @@ package main
 import (
 	"SIEMSEasy/internal/database"
 	"SIEMSEasy/internal/network/tcpserver"
+	"SIEMSEasy/internal/network/udpserver"
 	"SIEMSEasy/internal/realtime"
 	"context"
 	"crypto/sha256"
@@ -12,9 +13,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/joho/godotenv"
 )
 
 func main() {
+
+	err := godotenv.Load()
 
 	ctx := context.Background()
 
@@ -48,6 +52,7 @@ func main() {
 
 	database.DbInit(ctx, conn)
 
+	go udpserver.SendManagerHeartbeat()
 	tcpserver.ListenIncomingTLS(mainBuffer)
 
 }
