@@ -19,6 +19,9 @@ import (
 func main() {
 
 	err := godotenv.Load()
+	if err != nil {
+		log.Println("DotEnv Error:", err)
+	}
 
 	ctx := context.Background()
 

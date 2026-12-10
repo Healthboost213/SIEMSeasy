@@ -2,6 +2,7 @@ package udpserver
 
 import (
 	"encoding/binary"
+	"fmt"
 	"log"
 	"net"
 	"os"
@@ -42,7 +43,7 @@ func SendManagerHeartbeat() {
 
 	var UDPMessage [14]byte
 
-	// check interfaces
+	// check output interfaces
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		log.Fatal("UDP Error:", err)
@@ -82,5 +83,39 @@ func SendManagerHeartbeat() {
 }
 
 func ReceiveManagerHeartbeat() {
+
+	readBuffer := make([]byte, 70)
+
+	// check input interfaces
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		log.Fatal("UDP Error:", err)
+	}
+
+	var currentIF net.Interface
+	for _, netInterface := range interfaces {
+		if netInterface.Name == os.Getenv("IN_NETWORK_INTERFACE") {
+			currentIF = netInterface
+		}
+	}
+
+	groupAddr := &net.UDPAddr{
+		IP:   net.IP{0xef, 0x00, 0x00, 0x64}, // 239.0.0.100
+		Port: 6205,
+	}
+
+	udpConn, err := net.ListenMulticastUDP("udp4", &currentIF, groupAddr)
+	if err != nil {
+		log.Fatal("UDP Error:", err)
+	}
+
+	for {
+		bytesRead, remoteAddr, err := udpConn.ReadFromUDPAddrPort(readBuffer)
+		if err != nil {
+			fmt.Println("UDP Error:", err)
+		}
+		fmt.Printf("%s\n", readBuffer[:bytesRead])
+		fmt.Println(remoteAddr)
+	}
 
 }

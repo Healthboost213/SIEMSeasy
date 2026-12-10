@@ -12,9 +12,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/joho/godotenv"
 )
 
 func main() {
+
+	err := godotenv.Load()
+	if err != nil {
+		log.Println("DotEnv Error:", err)
+	}
 
 	testUUID, _ := uuid.NewRandom()
 	testHash := sha256.Sum256([]byte("Hello world"))
@@ -34,7 +40,6 @@ func main() {
 	rand.Read(testLog.ServiceName)
 	rand.Read(testLog.Message)
 	bytesData, _ := tcpserver.EncodeLogSLTP(testLog)
-	fmt.Println(testLog)
 	conn := tcpserver.InitiateConnectionTLS()
 	defer conn.Close()
 
@@ -43,9 +48,12 @@ func main() {
 	for i := 0; i < 65536; i++ {
 		tcpserver.TransmitMessage(buf, &bytesData)
 	}
-	err := buf.Flush()
+
+	err = buf.Flush()
 	if err != nil {
 		log.Println(err)
 	}
+
 	fmt.Println("Time Elapsed", time.Since(start))
+
 }
