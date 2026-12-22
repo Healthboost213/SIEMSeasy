@@ -1,5 +1,7 @@
 package internal
 
+import "errors"
+
 type Node struct {
 	children map[byte]*Node
 	failure  *Node
@@ -51,7 +53,7 @@ func (q *linearQueue) isEmpty() bool {
 
 // first pass for building trie
 // second pass builds failure links
-// third pass builds double array trie
+// third pass builds compile
 
 func BuildTree(words [][]byte) *Node {
 
@@ -130,7 +132,102 @@ func BuildFailure(root *Node, maxNodes int) {
 
 }
 
-func CompileDAT () {
+// DAT related code
+
+type DoubleArrayTrie struct {
+	base    []int32
+	check   []int32
+	failure []int32
+	output  [][][]byte
+}
+
+func (dat *DoubleArrayTrie) GrowSlices() {
+
+	newBase := make([]int32, len(dat.base)*2)
+	copy(newBase, dat.base)
+	dat.base = newBase
+
+	newCheck := make([]int32, len(dat.check)*2)
+	copy(newCheck, dat.check)
+	dat.check = newCheck
+
+	newFailure := make([]int32, len(dat.failure)*2)
+	copy(newFailure, dat.failure)
+	dat.failure = newFailure
+
+}
+
+func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
+
+	// initialise arrays
+	var dat DoubleArrayTrie
+	dat.base = make([]int32, 8192)
+	dat.check = make([]int32, 8192)
+	dat.failure = make([]int32, 8192)
+
+	// initialise queue and nodeIndexLinker
+	nodeIndexLinker := make(map[*Node]int32)
+	queue := initialiseQueue(maxNodes)
+
+	// index 0 reserved. root placed at index 1.
+	dat.base[1] = 0
+	dat.check[1] = -1
+	queue.enqueue(root)
+	nodeIndexLinker[root] = 1
+
+	// bfs placement
+	for !queue.isEmpty() {
+		currentNode := queue.dequeue()
+		currentNodeIndex := nodeIndexLinker[currentNode]
+
+		if len(currentNode.children) == 0 {
+			continue
+		}
+
+		baseOffset := int32(2)
+		for {
+			valid := true
+			for char := range currentNode.children {
+				childNodeIndex := baseOffset + int32(char)
+				for childNodeIndex >= int32(len(dat.check)) {
+					dat.GrowSlices()
+				}
+				if dat.check[childNodeIndex] != 0 {
+					valid = false
+					break
+				}
+			}
+			if !valid {
+				baseOffset++
+			} else {
+				break
+			}
+		}
+
+		dat.base[currentNodeIndex] = baseOffset
+		for char, node := range currentNode.children {
+			childNodeIndex := baseOffset + int32(char)
+			dat.check[childNodeIndex] = currentNodeIndex
+			nodeIndexLinker[node] = childNodeIndex
+			queue.enqueue(node)
+		}
+
+	}
+
+	// failure link
+	var ok bool
+	for node, index := range nodeIndexLinker {
+		if nodeIndexLinker[node] != 1 {
+			dat.failure[index], ok = nodeIndexLinker[node.failure]
+			if !ok {
+				return nil, errors.New("Double Array Trie Compilation Failed")
+			}
+		} else {
+			dat.failure[index] = -1
+		}
+	}
+
+	return &dat, nil
 
 }
 
