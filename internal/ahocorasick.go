@@ -3,10 +3,10 @@ package internal
 import "errors"
 
 type Node struct {
-	children map[byte]*Node
-	failure  *Node
-	output   [][]byte
-	isEnd    bool
+	children  map[byte]*Node
+	failure   *Node
+	outputIDs []int32
+	isEnd     bool
 }
 
 type linearQueue struct {
@@ -55,7 +55,7 @@ func (q *linearQueue) isEmpty() bool {
 // second pass builds failure links
 // third pass builds compile
 
-func BuildTree(words [][]byte) *Node {
+func BuildTree(words [][]byte, ruleIDs [][]int32) *Node {
 
 	root := &Node{children: make(map[byte]*Node)}
 
@@ -68,7 +68,7 @@ func BuildTree(words [][]byte) *Node {
 		}
 	}
 
-	for _, word := range words {
+	for i, word := range words {
 
 		currentNode := root
 
@@ -87,8 +87,7 @@ func BuildTree(words [][]byte) *Node {
 		}
 
 		currentNode.isEnd = true
-		currentNode.output = append(currentNode.output, word)
-
+		currentNode.outputIDs = append(currentNode.outputIDs, ruleIDs[i]...)
 	}
 
 	return root
@@ -125,7 +124,7 @@ func BuildFailure(root *Node, maxNodes int) {
 				}
 			}
 			currentNode.children[char].failure = foundLink
-			currentNode.children[char].output = append(currentNode.children[char].output, currentNode.children[char].failure.output...)
+			currentNode.children[char].outputIDs = append(currentNode.children[char].outputIDs, currentNode.children[char].failure.outputIDs...)
 			queue.enqueue(currentNode.children[char])
 		}
 	}
@@ -138,7 +137,10 @@ type DoubleArrayTrie struct {
 	base    []int32
 	check   []int32
 	failure []int32
-	output  [][][]byte
+
+	outputID     []int32
+	outputOffset []int32
+	outputLength []int32
 }
 
 func (dat *DoubleArrayTrie) GrowSlices() {
@@ -155,15 +157,28 @@ func (dat *DoubleArrayTrie) GrowSlices() {
 	copy(newFailure, dat.failure)
 	dat.failure = newFailure
 
+	newOffset := make([]int32, len(dat.outputOffset)*2)
+	copy(newOffset, dat.outputOffset)
+	dat.outputOffset = newOffset
+
+	newLength := make([]int32, len(dat.outputLength)*2)
+	copy(newLength, dat.outputLength)
+	dat.outputLength = newLength
+
 }
 
 func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
 
 	// initialise arrays
 	var dat DoubleArrayTrie
+
 	dat.base = make([]int32, 8192)
 	dat.check = make([]int32, 8192)
 	dat.failure = make([]int32, 8192)
+
+	dat.outputOffset = make([]int32, 8192)
+	dat.outputLength = make([]int32, 8192)
+	dat.outputID = make([]int32, 0, 16384)
 
 	// initialise queue and nodeIndexLinker
 	nodeIndexLinker := make(map[*Node]int32)
@@ -177,8 +192,13 @@ func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
 
 	// bfs placement
 	for !queue.isEmpty() {
+
 		currentNode := queue.dequeue()
 		currentNodeIndex := nodeIndexLinker[currentNode]
+
+		dat.outputOffset[currentNodeIndex] = int32(len(dat.outputID))
+		dat.outputLength[currentNodeIndex] = int32(len(currentNode.outputIDs))
+		dat.outputID = append(dat.outputID, currentNode.outputIDs...)
 
 		if len(currentNode.children) == 0 {
 			continue
@@ -211,7 +231,6 @@ func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
 			nodeIndexLinker[node] = childNodeIndex
 			queue.enqueue(node)
 		}
-
 	}
 
 	// failure link
@@ -220,7 +239,7 @@ func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
 		if nodeIndexLinker[node] != 1 {
 			dat.failure[index], ok = nodeIndexLinker[node.failure]
 			if !ok {
-				return nil, errors.New("Double Array Trie Compilation Failed")
+				return nil, errors.New("double array trie compilation failed")
 			}
 		} else {
 			dat.failure[index] = -1
@@ -231,7 +250,7 @@ func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
 
 }
 
-func Search(root *Node, val []byte) [][]byte {
+func Search(root *Node, val []byte) [][]int32 {
 
 	for i, char := range val {
 		if char >= 65 && char <= 90 {
@@ -239,7 +258,7 @@ func Search(root *Node, val []byte) [][]byte {
 		}
 	}
 
-	var matches [][]byte
+	var matches [][]int32
 
 	currentNode := root
 	for _, char := range val {
@@ -251,7 +270,7 @@ func Search(root *Node, val []byte) [][]byte {
 
 		if exists != nil {
 			currentNode = currentNode.children[char]
-			matches = append(matches, currentNode.output...)
+			matches = append(matches, currentNode.outputIDs)
 		}
 
 	}
