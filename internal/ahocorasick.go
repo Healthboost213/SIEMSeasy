@@ -143,7 +143,7 @@ type DoubleArrayTrie struct {
 	outputLength []int32
 }
 
-func (dat *DoubleArrayTrie) GrowSlices() {
+func (dat *DoubleArrayTrie) growSlices() {
 
 	newBase := make([]int32, len(dat.base)*2)
 	copy(newBase, dat.base)
@@ -210,7 +210,7 @@ func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
 			for char := range currentNode.children {
 				childNodeIndex := baseOffset + int32(char)
 				for childNodeIndex >= int32(len(dat.check)) {
-					dat.GrowSlices()
+					dat.growSlices()
 				}
 				if dat.check[childNodeIndex] != 0 {
 					valid = false
@@ -250,7 +250,7 @@ func CompileDAT(root *Node, maxNodes int) (*DoubleArrayTrie, error) {
 
 }
 
-func Search(root *Node, val []byte) [][]int32 {
+func search(root *Node, val []byte) []int32 {
 
 	for i, char := range val {
 		if char >= 65 && char <= 90 {
@@ -258,7 +258,7 @@ func Search(root *Node, val []byte) [][]int32 {
 		}
 	}
 
-	var matches [][]int32
+	var matches []int32
 
 	currentNode := root
 	for _, char := range val {
@@ -270,9 +270,43 @@ func Search(root *Node, val []byte) [][]int32 {
 
 		if exists != nil {
 			currentNode = currentNode.children[char]
-			matches = append(matches, currentNode.outputIDs)
+			matches = append(matches, currentNode.outputIDs...)
 		}
 
+	}
+
+	return matches
+
+}
+
+func (dat *DoubleArrayTrie) SearchDat(val []byte, matches []int32) []int32 {
+
+	matches = matches[:0]
+
+	for i, char := range val {
+		if char >= 65 && char <= 90 {
+			val[i] = char + 32
+		}
+	}
+
+	currentNodeIndex := int32(1)
+	for _, char := range val {
+		childNodeIndex := dat.base[currentNodeIndex] + int32(char)
+		for (childNodeIndex >= int32(len(dat.check)) || dat.check[childNodeIndex] != currentNodeIndex) && dat.failure[currentNodeIndex] != -1 {
+			currentNodeIndex = dat.failure[currentNodeIndex]
+			childNodeIndex = dat.base[currentNodeIndex] + int32(char)
+		}
+
+		if childNodeIndex >= int32(len(dat.check)) {
+			continue
+		}
+
+		if dat.check[childNodeIndex] == currentNodeIndex {
+			currentNodeIndex = childNodeIndex
+			offset := dat.outputOffset[currentNodeIndex]
+			length := dat.outputLength[currentNodeIndex]
+			matches = append(matches, dat.outputID[offset:offset+length]...)
+		}
 	}
 
 	return matches
