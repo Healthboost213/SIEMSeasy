@@ -1,7 +1,9 @@
 package udpserver
 
 import (
+	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -36,6 +38,26 @@ func assembleUdpFrame(message *[14]byte) {
 
 	tlsPort := uint16(6205)
 	binary.BigEndian.PutUint16(message[12:14], tlsPort)
+
+}
+
+func readAndValidateUdpFrame(message []byte) (uint16, error) {
+
+	magicBytes := []byte{0x45, 0x41, 0x53, 0x59}
+
+	if len(message) != 14 || bytes.Equal(message[0:4], magicBytes) {
+		return 0, errors.New("invalid or non-standard udp message received")
+	}
+
+	msgTimestamp := time.Unix(0, int64(binary.BigEndian.Uint64(message[4:12])))
+	msgAge := time.Since(msgTimestamp)
+	if msgAge < 0 || msgAge > (15*time.Second) {
+		return 0, errors.New("message outside of valid time interval")
+	}
+
+	portNum := binary.BigEndian.Uint16(message[12:14])
+
+	return portNum, nil
 
 }
 
@@ -77,12 +99,12 @@ func SendManagerHeartbeat() {
 	for {
 		assembleUdpFrame(&UDPMessage)
 		udpConn.Write(UDPMessage[:])
-		time.Sleep(2 * time.Second)
+		time.Sleep(5 * time.Second)
 	}
 
 }
 
-func ReceiveManagerHeartbeat() {
+func ReceiveManagerHeartbeat() string {
 
 	readBuffer := make([]byte, 70)
 
@@ -114,8 +136,17 @@ func ReceiveManagerHeartbeat() {
 		if err != nil {
 			fmt.Println("UDP Error:", err)
 		}
-		fmt.Printf("%s\n", readBuffer[:bytesRead])
-		fmt.Println(remoteAddr)
+		setPort, err := readAndValidateUdpFrame(readBuffer[:bytesRead])
+		if err != nil {
+			log.Println("UDP Error:", err)
+		} else {
+			setIP := remoteAddr.Addr().As4()
+			translatedAddr := net.TCPAddr{
+				IP:   setIP[:],
+				Port: int(setPort),
+				Zone: "",
+			}
+			return translatedAddr.String()
+		}
 	}
-
 }
