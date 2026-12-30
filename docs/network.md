@@ -4,7 +4,7 @@ SIEMSeasy is modelled after distributed systems and requires someway to communic
 data without errors occurring. This document will discuss how SIEMSeasy implements
 networking and the various techniques and implementations surrounding it.
 
-### SIEMSeasy Log Transport Protocol - SLTP (Rev. 1)
+## SIEMSeasy Log Transport Protocol - SLTP (Rev. 1)
 
 SLTP is a brand new application-layer protocol that I've created just for SIEMSeasy. 
 It's sole purpose is to transmit logs as efficiently as possible with minimal overhead. 
@@ -31,7 +31,7 @@ payload or other part of the header, it could lead to the parser breaking down. 
 can be addressed with a full frame-length being checked. This will be something I will
 implement down the line since I'm too lazy to fix it now.
 
-### SIEMSeasy Log Transport Protocol - SLTP (Rev. 2)
+## SIEMSeasy Log Transport Protocol - SLTP (Rev. 2)
 
 I fixed a fatal flaw of SLTP that was present in the original revision. The delimiter
 based approach as discussed earlier could potentially break the stream parser if a 
@@ -50,9 +50,54 @@ for now just to test if the logs are transferred intact from the worker to the m
 without errors and they seem to work. Further tests need to be run though but that's for
 later.
 
-### mTLS and Certificate Management
+### Addendum I (09/12/26)
 
-### UDP Network Discovery
+I have added `bufio.Writer` on the worker's side. This alone sped up the whole process
+by about 533%. The problem with the original implementation was that it would call 
+`net.Conn.Write()` repeatedly and each one of them made a syscall. With this change,
+it should create a buffer and flush results only after the buffer is full AND once
+after the main loop to flush remaining data.
+
+I created a small synthetic benchmark to test the new improvements. It would send 1
+million log events between the manager and worker on loopback. This test isn't 
+reflective of real world performance, but it's good to visualise where the bottlenecks 
+lie in principle. Both of these benchmarks were made on top of mTLS.
+
+The original implementation managed to transmit 1 million messages down in about 7.4s
+± 0.2s. To put that into a more measurable metric, That is about 135,000 logs/s. It was
+quite impressive for a naive implementation. After the new addition, the time dropped
+all the way down to just 1.35s on average with the same amount of variance. Again, that
+would be about 740,000 logs/s all on a single TCP connection which is impressive.
+
+There are still quite a bit more improvements that could be made such as reusing backing
+arrays with `sync.Pool` and more and using the improved `vtprotobuf` by Vitess over the 
+bog-standard protobuf library made by Google. I'm still quite satisfied by the current
+implementation and I don't think it will be a bottleneck for the time being. I'm going
+to work on implementing the other aspects of SIEMSeasy before even thinking of 
+optimising SLTP again.
+
+## mTLS and Certificate Management
+
+Implemented mTLS recently. It was a pretty small addition and much easier than I thought
+it would. the TLS library wraps around net.Conn interface so the functions that I had
+already written were pretty much set and work just fine.
+
+Instead of repurposing the old TCP code, I decided to just write new functions that
+loaded the certs and created new listeners and dialers and kept the same control flow
+and everything. It was honestly quite satisfying and minimised the amount of code
+refactoring that needed to be done for me.
+
+Wrapping my head around certificate generation is another beast. I thought of working 
+on it but I decided against building it right now. I tried to wrap my head around 
+understanding how X.509 works and stuff but it's just something beyond me right now.
+
+It is also more of a quality of life feature than something essential. I decided to 
+just stick with more important business logic and build out the backbone before 
+getting too deep into making the app easier to use. Maybe sometime in the future
+once the rule engine and networking part has been fully sorted out, I can handle this
+stuff then.
+
+## UDP Network Discovery
 
 
 

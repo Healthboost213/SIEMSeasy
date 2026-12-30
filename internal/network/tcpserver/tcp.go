@@ -2,6 +2,7 @@ package tcpserver
 
 import (
 	"SIEMSEasy/internal/realtime"
+	"bufio"
 	"crypto/tls"
 	"crypto/x509"
 	"io"
@@ -115,9 +116,9 @@ func requestHandler(conn net.Conn, rb *realtime.RingBuffer) {
 
 // Worker Connection
 
-func InitiateConnection() *net.TCPConn {
+func InitiateConnection(networkString string) *net.TCPConn {
 
-	tcpAddress, err := net.ResolveTCPAddr("tcp4", "127.0.0.1:6205")
+	tcpAddress, err := net.ResolveTCPAddr("tcp4", networkString)
 	if err != nil {
 		log.Println("Network Error:", err)
 	}
@@ -131,7 +132,7 @@ func InitiateConnection() *net.TCPConn {
 
 }
 
-func InitiateConnectionTLS() *tls.Conn {
+func InitiateConnectionTLS(networkString string) *tls.Conn {
 
 	caRoot, err := os.ReadFile("certs/CARoot/rootCA.pem")
 	if err != nil {
@@ -155,7 +156,7 @@ func InitiateConnectionTLS() *tls.Conn {
 		Certificates: []tls.Certificate{clientCert},
 	}
 
-	netConnector, err := tls.Dial("tcp4", "127.0.0.1:6205", tlsConfig)
+	netConnector, err := tls.Dial("tcp4", networkString, tlsConfig)
 	if err != nil {
 		log.Println("Network Error:", err)
 	}
@@ -164,7 +165,7 @@ func InitiateConnectionTLS() *tls.Conn {
 
 }
 
-func TransmitMessage(conn net.Conn, sendData *[]byte) {
+func TransmitMessage(conn *bufio.Writer, sendData *[]byte) {
 
 	_, err := conn.Write(*sendData)
 	if err != nil {

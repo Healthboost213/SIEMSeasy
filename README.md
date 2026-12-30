@@ -1,20 +1,20 @@
 # SIEMSeasy
-A simple and high performance SIEM Utility for SysAdmins. Written in Go.
+A simple and high performance SIEM Utility for SOC Analysts. Written in Go.
 
-### Long-Term Project Goals:
-- Working real-time analytics and rule parsing
-- Robust rules and query configurations for wide-range of applications
-- Nice TUI interface and easy to use API
+### Long Term Project Goals:
+- Real-time alerts and security observability
+- Robust Rule Engine with easy configuration
+- Secure web interface and HTTP API
 - Data retention during failure
-- Leader elections and node managements
-- Automatic Certificate Generation
+- Cryptographically verifiable forensic logging
+- Horizontal Scaling with node management
 
 ### Short-Term Project Goals:
-- Custom Aho-Corasick Search Implementation
-- Configure UDP Discovery
-- Parse configuration files properly
-- Start TUI work
+- Add YAML configuration parser
+- Implement a basic user-friendly TUI
 
+### Quality Of Life (Low Priority):
+- Automatic Certificate Generation
 
 ### License
 

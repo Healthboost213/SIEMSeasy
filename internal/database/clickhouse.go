@@ -10,7 +10,6 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/google/uuid"
-	"github.com/joho/godotenv"
 )
 
 type LogSchema struct {
@@ -26,12 +25,6 @@ type LogSchema struct {
 }
 
 func DbConnect(ctx context.Context) (driver.Conn, error) {
-
-	err := godotenv.Load()
-
-	if err != nil {
-		log.Println(err)
-	}
 
 	conn, err := clickhouse.Open(&clickhouse.Options{
 		Addr: []string{os.Getenv("CLICKHOUSE_HOSTNAME")},
