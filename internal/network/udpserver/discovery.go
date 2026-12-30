@@ -45,13 +45,13 @@ func readAndValidateUdpFrame(message []byte) (uint16, error) {
 
 	magicBytes := []byte{0x45, 0x41, 0x53, 0x59}
 
-	if len(message) != 14 || bytes.Equal(message[0:4], magicBytes) {
+	if len(message) != 14 || !bytes.Equal(message[0:4], magicBytes) {
 		return 0, errors.New("invalid or non-standard udp message received")
 	}
 
 	msgTimestamp := time.Unix(0, int64(binary.BigEndian.Uint64(message[4:12])))
 	msgAge := time.Since(msgTimestamp)
-	if msgAge < 0 || msgAge > (15*time.Second) {
+	if msgAge < (-2*time.Second) || msgAge > (15*time.Second) {
 		return 0, errors.New("message outside of valid time interval")
 	}
 
@@ -72,15 +72,29 @@ func SendManagerHeartbeat() {
 	}
 
 	var ipList []net.Addr
+	var selectedAddr *net.IPNet
 	for _, netInterface := range interfaces {
 		if netInterface.Name == os.Getenv("OUT_NETWORK_INTERFACE") {
-			ipList, _ = netInterface.Addrs()
+			ipList, err = netInterface.Addrs()
+			if err != nil {
+				log.Fatal("UDP Error", err)
+			}
+			for _, addrToTake := range ipList {
+				if addr, ok := addrToTake.(*net.IPNet); ok && addr.IP.To4() != nil {
+					selectedAddr = addrToTake.(*net.IPNet)
+					break
+				}
+			}
 			break
 		}
 	}
 
+	if selectedAddr == nil {
+		log.Fatal("UDP Error: no IPv4 found on interface")
+	}
+
 	localAddr := &net.UDPAddr{
-		IP:   ipList[0].(*net.IPNet).IP,
+		IP:   selectedAddr.IP,
 		Port: 0,
 	}
 
